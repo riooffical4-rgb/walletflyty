@@ -1,7 +1,7 @@
-# Gunakan PHP 8.3 FPM Alpine (Lebih ringan & cepat buat Railway)
+# Gunakan PHP 8.3 FPM Alpine
 FROM php:8.3-fpm-alpine
 
-# Install Caddy Web Server & PHP Extensions
+# Install Caddy & PHP Extensions
 RUN apk add --no-cache caddy \
     && apk add --no-cache $PHPIZE_DEPS \
     && docker-php-ext-install pdo_mysql bcmath gd exif pcntl opcache zip \
@@ -19,19 +19,15 @@ COPY . .
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && php artisan key:generate || true
 
-# Fix Permissions (Wajib untuk Alpine)
+# Fix Permissions
 RUN chown -R www-data:www-data /var/www/html \
     && chmod -R 775 storage bootstrap/cache \
     && mkdir -p storage/framework/{sessions,views,cache}
 
-# Konfigurasi Caddy (Otomatis HTTPS & Proxy ke PHP-FPM)
-RUN echo ':80 {
-    root * /var/www/html/public
-    php_fastcgi localhost:9000
-    file_server
-}' > /etc/caddy/Caddyfile
+# Buat File Config Caddy Terpisah (Fix Syntax Error)
+RUN printf ':80 {\n    root * /var/www/html/public\n    php_fastcgi localhost:9000\n    file_server\n}' > /etc/caddy/Caddyfile
 
 EXPOSE 80
 
-# Jalankan Migration, Seeder, lalu Start Caddy & PHP-FPM
+# Start Services
 CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php-fpm -D && caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
