@@ -45,5 +45,6 @@ RUN echo 'server { \
 
 EXPOSE 80
 
-# Jalankan PHP-FPM di background, lalu Nginx di foreground (agar container tetap hidup)
-CMD ["sh", "-c", "php-fpm -D && nginx -g 'daemon off;'"]
+# Jalankan Migration DAN Seeder Otomatis Saat Startup
+# --force WAJIB untuk production environment di Render
+CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php-fpm -D && nginx -g 'daemon off;'"]
