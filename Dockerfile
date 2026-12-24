@@ -1,9 +1,20 @@
-# Gunakan image PHP 8.3 FPM Alpine (Ringan & Stabil)
-FROM php:8.3-fpm-alpine
+# Gunakan PHP 8.3 FPM Debian Bookworm (Compatible dengan Railway)
+FROM php:8.3-fpm-bookworm
 
 # Install Nginx, Git, Zip, dan Extension PHP Wajib Laravel
-RUN apk add --no-cache nginx git unzip curl libpng-dev oniguruma-dev libxml2-dev \
-    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd xml tokenizer
+# Menggunakan apt-get untuk Debian & nama package yang sesuai
+RUN apt-get update && apt-get install -y \
+    nginx \
+    git \
+    unzip \
+    curl \
+    libpng-dev \
+    libonig-dev \
+    libxml2-dev \
+    zip \
+    libzip-dev \
+    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd xml tokenizer zip \
+    && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install Composer Global
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
@@ -18,13 +29,12 @@ COPY . .
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && php artisan key:generate || true
 
-# PERBAIKAN PENTING: Setup User & Permission untuk Render/Linux
-# Kita pakai user 'nginx' bawaan Alpine agar sinkron dengan Nginx
+# PERBAIKAN PENTING: Setup User & Permission untuk Railway/Linux
+# Railway biasanya jalan sebagai root atau user non-standar, 
+# tapi kita set permission storage agar aman
 RUN mkdir -p storage/framework/{sessions,views,cache} \
     && chmod -R 775 storage bootstrap/cache \
-    && chown -R nginx:nginx storage bootstrap/cache /var/lib/nginx /tmp \
-    && sed -i 's/user = www-data/user = nginx/' /usr/local/etc/php-fpm.d/www.conf \
-    && sed -i 's/group = www-data/group = nginx/' /usr/local/etc/php-fpm.d/www.conf
+    && chown -R www-data:www-data storage bootstrap/cache
 
 # Konfigurasi Nginx untuk Laravel
 RUN echo 'server { \
@@ -41,10 +51,10 @@ RUN echo 'server { \
         include fastcgi_params; \
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name; \
     } \
-}' > /etc/nginx/http.d/default.conf
+}' > /etc/nginx/sites-available/default
 
 EXPOSE 80
 
 # Jalankan Migration DAN Seeder Otomatis Saat Startup
-# --force WAJIB untuk production environment di Render
+# --force WAJIB untuk production environment di Railway
 CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php-fpm -D && nginx -g 'daemon off;'"]
