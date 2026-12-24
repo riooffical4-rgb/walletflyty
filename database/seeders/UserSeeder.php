@@ -15,14 +15,14 @@ class UserSeeder extends Seeder
     public function run(): void
     {
         // Cek apakah admin sudah ada agar tidak duplikat saat seed berulang
-        if (!User::where('email', 'admin@walletify.com')->exists()) {
+        if (!User::where('email', 'admin@gmail.id')->exists()) {
             User::create([
                 'name' => 'Administrator Walletify',
-                'email' => 'admin@gmail.com',
-                'password' => Hash::make('1234567890'), // Password default
+                'email' => 'admin@gmail.id',
+                'password' => Hash::make('1234567891011'), // Password default
                 'role' => 'admin',
                 'status' => 'active',
-                'phone' => '081234567890',
+                'phone' => '081234567891',
                 'email_verified_at' => now(),
             ]);
         }
