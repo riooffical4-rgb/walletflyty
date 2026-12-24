@@ -1,8 +1,8 @@
-# Gunakan PHP 8.3 FPM Debian Bookworm (Compatible dengan Railway)
+# Gunakan PHP 8.3 FPM Debian Bookworm
 FROM php:8.3-fpm-bookworm
 
-# Install Nginx, Git, Zip, dan Extension PHP Wajib Laravel
-# Menggunakan apt-get untuk Debian & nama package yang sesuai
+# Install System Dependencies & PHP Extensions
+# tokenizer DIHAPUS karena sudah built-in di PHP 8.3
 RUN apt-get update && apt-get install -y \
     nginx \
     git \
@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y \
     libxml2-dev \
     zip \
     libzip-dev \
-    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd xml tokenizer zip \
+    && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd xml zip \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install Composer Global
@@ -25,13 +25,11 @@ WORKDIR /var/www/html
 # Copy Semua File Project
 COPY . .
 
-# Install Dependencies Laravel (Tanpa Dev Tools biar Image Kecil)
+# Install Dependencies Laravel
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && php artisan key:generate || true
 
-# PERBAIKAN PENTING: Setup User & Permission untuk Railway/Linux
-# Railway biasanya jalan sebagai root atau user non-standar, 
-# tapi kita set permission storage agar aman
+# Setup Permission Storage
 RUN mkdir -p storage/framework/{sessions,views,cache} \
     && chmod -R 775 storage bootstrap/cache \
     && chown -R www-data:www-data storage bootstrap/cache
@@ -55,6 +53,5 @@ RUN echo 'server { \
 
 EXPOSE 80
 
-# Jalankan Migration DAN Seeder Otomatis Saat Startup
-# --force WAJIB untuk production environment di Railway
+# Jalankan Migration & Seeder Otomatis
 CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php-fpm -D && nginx -g 'daemon off;'"]
