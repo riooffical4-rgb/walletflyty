@@ -1,7 +1,9 @@
 FROM php:8.3-fpm-alpine
 
+# Install Caddy + Build Tools + Library Dependencies (Termasuk zlib!)
 RUN apk add --no-cache caddy \
     && apk add --no-cache $PHPIZE_DEPS \
+    zlib-dev freetype-dev libpng-dev libjpeg-turbo-dev \
     && docker-php-ext-install pdo_mysql bcmath gd exif pcntl opcache zip \
     && apk del $PHPIZE_DEPS
 
@@ -18,6 +20,7 @@ RUN chown -R www-data:www-data /var/www/html \
     && chmod -R 775 storage bootstrap/cache \
     && mkdir -p storage/framework/{sessions,views,cache}
 
+# Config Caddy
 RUN printf ':80 {\n    root * /var/www/html/public\n    php_fastcgi localhost:9000\n    file_server\n}' > /etc/caddy/Caddyfile
 
 EXPOSE 80
