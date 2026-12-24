@@ -1,7 +1,6 @@
-# Gunakan PHP 8.3 FPM Debian Bookworm (Compatible Railway)
 FROM php:8.3-fpm-bookworm
 
-# Install System Dependencies & PHP Extensions
+# Install Dependencies
 RUN apt-get update && apt-get install -y \
     nginx \
     git \
@@ -15,30 +14,33 @@ RUN apt-get update && apt-get install -y \
     && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd xml zip \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
-# Install Composer Global
+# Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 
-# Set Working Directory
 WORKDIR /var/www/html
 
-# Copy Semua File Project
+# Copy Project Files
 COPY . .
 
-# Install Dependencies Laravel
+# Debug: Cek apakah file index.php ada (Lihat di Log Railway nanti)
+RUN ls -la /var/www/html/public/index.php || echo "FILE INDEX.PHP TIDAK DITEMUKAN!"
+
+# Install Laravel Dependencies
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && php artisan key:generate || true
 
-# Fix Permissions & Storage Directories
+# Fix Permissions
 RUN chown -R www-data:www-data /var/www/html \
     && chmod -R 775 storage bootstrap/cache \
     && mkdir -p storage/framework/{sessions,views,cache}
 
-# Konfigurasi Nginx untuk Laravel (FIX SYMLINK DEBIAN)
-RUN echo 'server { \
+# Hapus Default Config Nginx Lama & Buat Config Baru
+RUN rm -f /etc/nginx/sites-enabled/default \
+    && echo 'server { \
     listen 80; \
-    server_name localhost; \
+    server_name _; \
     root /var/www/html/public; \
-    index index.php; \
+    index index.php index.html; \
     location / { \
         try_files $uri $uri/ /index.php?$query_string; \
     } \
@@ -48,11 +50,10 @@ RUN echo 'server { \
         include fastcgi_params; \
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name; \
     } \
-}' > /etc/nginx/sites-available/default \
-&& ln -sf /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default \
-&& rm -f /etc/nginx/sites-enabled/default.bak
+}' > /etc/nginx/sites-available/app.conf \
+    && ln -s /etc/nginx/sites-available/app.conf /etc/nginx/sites-enabled/app.conf
 
 EXPOSE 80
 
-# Jalankan Migration, Seeder, lalu Start Server
+# Start Services
 CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php-fpm -D && nginx -g 'daemon off;'"]
