@@ -1,8 +1,7 @@
-# Gunakan PHP 8.3 FPM Debian Bookworm
+# Gunakan PHP 8.3 FPM Debian Bookworm (Compatible Railway)
 FROM php:8.3-fpm-bookworm
 
 # Install System Dependencies & PHP Extensions
-# tokenizer DIHAPUS karena sudah built-in di PHP 8.3
 RUN apt-get update && apt-get install -y \
     nginx \
     git \
@@ -29,12 +28,12 @@ COPY . .
 RUN composer install --no-dev --optimize-autoloader --no-interaction \
     && php artisan key:generate || true
 
-# Setup Permission Storage
-RUN mkdir -p storage/framework/{sessions,views,cache} \
+# Fix Permissions & Storage Directories
+RUN chown -R www-data:www-data /var/www/html \
     && chmod -R 775 storage bootstrap/cache \
-    && chown -R www-data:www-data storage bootstrap/cache
+    && mkdir -p storage/framework/{sessions,views,cache}
 
-# Konfigurasi Nginx untuk Laravel
+# Konfigurasi Nginx untuk Laravel (FIX SYMLINK DEBIAN)
 RUN echo 'server { \
     listen 80; \
     server_name localhost; \
@@ -49,9 +48,11 @@ RUN echo 'server { \
         include fastcgi_params; \
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name; \
     } \
-}' > /etc/nginx/sites-available/default
+}' > /etc/nginx/sites-available/default \
+&& ln -sf /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default \
+&& rm -f /etc/nginx/sites-enabled/default.bak
 
 EXPOSE 80
 
-# Jalankan Migration & Seeder Otomatis
+# Jalankan Migration, Seeder, lalu Start Server
 CMD ["sh", "-c", "php artisan migrate --force && php artisan db:seed --force && php-fpm -D && nginx -g 'daemon off;'"]
